@@ -1,22 +1,10 @@
 //! Persist Codex session rollouts (.jsonl) so sessions can be replayed or inspected later.
 
-use std::fs::File;
-use std::fs::{self};
+use std::fs::{self, File};
 use std::io::Error as IoError;
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use super::SESSIONS_SUBDIR;
-use super::list::ConversationsPage;
-use super::list::Cursor;
-use super::list::get_conversations;
-use super::policy::is_persisted_response_item;
-use crate::config::Config;
-use crate::conversation_manager::InitialHistory;
-use crate::git_info::GitInfo;
-use crate::git_info::collect_git_info;
 use codex_protocol::mcp_protocol::ConversationId;
-use codex_protocol::models::ResponseItem;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Value;
@@ -29,6 +17,17 @@ use tokio::sync::mpsc::{self};
 use tokio::sync::oneshot;
 use tracing::info;
 use tracing::warn;
+
+use super::SESSIONS_SUBDIR;
+use super::list::ConversationsPage;
+use super::list::Cursor;
+use super::list::get_conversations;
+use super::policy::is_persisted_response_item;
+use crate::config::Config;
+use crate::conversation_manager::InitialHistory;
+use crate::git_info::GitInfo;
+use crate::git_info::collect_git_info;
+use codex_protocol::models::ResponseItem;
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct SessionMeta {
@@ -73,12 +72,7 @@ pub struct RolloutRecorder {
 }
 
 #[derive(Clone)]
-pub struct RolloutRecorderParams {
-    kind: RolloutRecorderKind,
-}
-
-#[derive(Clone)]
-enum RolloutRecorderKind {
+enum RolloutRecorderParams {
     Create {
         conversation_id: ConversationId,
         instructions: Option<String>,
@@ -96,18 +90,13 @@ enum RolloutCmd {
 
 impl RolloutRecorderParams {
     pub fn new(conversation_id: ConversationId, instructions: Option<String>) -> Self {
-        Self {
-            kind: RolloutRecorderKind::Create {
-                conversation_id,
-                instructions,
-            },
-        }
-    }
+        Self::Create {
+            conversation_id,
+            instructions,
+        }    }
 
     pub fn resume(path: PathBuf) -> Self {
-        Self {
-            kind: RolloutRecorderKind::Resume { path },
-        }
+        Self::Resume { path }
     }
 }
 
@@ -126,8 +115,8 @@ impl RolloutRecorder {
     /// cannot be created or the rollout file cannot be opened we return the
     /// error so the caller can decide whether to disable persistence.
     pub async fn new(config: &Config, params: RolloutRecorderParams) -> std::io::Result<Self> {
-        let (file, meta) = match params.kind {
-            RolloutRecorderKind::Create {
+        let (file, meta) = match params {
+            RolloutRecorderParams::Create {
                 conversation_id,
                 instructions,
             } => {
@@ -154,7 +143,7 @@ impl RolloutRecorder {
                     }),
                 )
             }
-            RolloutRecorderKind::Resume { path } => (
+            RolloutRecorderParams::Resume { path } => (
                 tokio::fs::OpenOptions::new()
                     .append(true)
                     .open(path)

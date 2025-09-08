@@ -89,7 +89,6 @@ use crate::protocol::ExecCommandBeginEvent;
 use crate::protocol::ExecCommandEndEvent;
 use crate::protocol::FileChange;
 use crate::protocol::InputItem;
-use crate::protocol::InputMessageKind;
 use crate::protocol::ListCustomPromptsResponseEvent;
 use crate::protocol::Op;
 use crate::protocol::PatchApplyBeginEvent;
@@ -575,12 +574,6 @@ impl Session {
             .iter()
             .flat_map(|item| {
                 map_response_item_to_event_messages(item, self.show_raw_agent_reasoning)
-            })
-            .filter(|event| {
-                if let EventMsg::UserMessage(user_message) = event {
-                    return matches!(user_message.kind, Some(InputMessageKind::Plain));
-                }
-                true
             })
             .collect()
     }
@@ -1267,7 +1260,7 @@ async fn submission_loop(
                                 log_id,
                                 entry: entry_opt.map(|e| {
                                     codex_protocol::message_history::HistoryEntry {
-                                        conversation_id: e.conversation_id,
+                                        conversation_id: e.session_id,
                                         ts: e.ts,
                                         text: e.text,
                                     }
